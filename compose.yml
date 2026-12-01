@@ -1,12 +1,14 @@
+# Pinned so container and volume names don't depend on the checkout directory.
+name: valdivia-art
+
 services:
   postgres:
     image: "postgres:17-alpine"
+    restart: unless-stopped
     environment:
       - "POSTGRES_DB=${POSTGRES_DB}"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
       - "POSTGRES_USER=${POSTGRES_USER}"
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,14 +20,12 @@ services:
   garage:
     image: "dxflrs/garage:v2.2.0"
     restart: unless-stopped
+    environment:
+      - "GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET:?}"
     volumes:
-      - ./backend/garage.toml:/etc/garage.toml
+      - ./backend/garage.toml:/etc/garage.toml:ro
       - garage_meta:/var/lib/garage/meta
       - garage_data:/var/lib/garage/data
-    ports:
-      - "3900:3900"
-      - "3902:3902"
-      - "3903:3903"
     healthcheck:
       test: ["CMD", "/garage", "status"]
       interval: 10s
@@ -33,54 +33,65 @@ services:
       retries: 5
 
   backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
     dns:
       - 8.8.8.8
       - 1.1.1.1
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    ports:
-      - "8081:8080"
     environment:
+      - "APP_URL=https://${DOMAIN:?}"
       - "POSTGRES_USER=${POSTGRES_USER}"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
       - "POSTGRES_DB=${POSTGRES_DB}"
-      - "GARAGE_ENDPOINT=${GARAGE_ENDPOINT}"
-      - "GARAGE_BUCKET=${GARAGE_BUCKET}"
-      - "GARAGE_REGION=${GARAGE_REGION}"
-      - "GARAGE_PUBLIC_URL=${GARAGE_PUBLIC_URL}"
+      - "GARAGE_BUCKET=${GARAGE_BUCKET:-artwork}"
       - "GARAGE_ACCESS_KEY=${GARAGE_ACCESS_KEY}"
       - "GARAGE_SECRET_KEY=${GARAGE_SECRET_KEY}"
       - "STRIPE_API_KEY=${STRIPE_API_KEY}"
+      - "STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}"
       - "JWT_SECRET=${JWT_SECRET}"
-      - "EXPIRATION_MS=${EXPIRATION_MS}"
+      - "EXPIRATION_MS=${EXPIRATION_MS:-86400000}"
       - "ADMIN_EMAIL=${ADMIN_EMAIL}"
       - "ADMIN_PASSWORD=${ADMIN_PASSWORD}"
       - "EMAIL_USERNAME=${EMAIL_USERNAME}"
       - "EMAIL_PASSWORD=${EMAIL_PASSWORD}"
-      - "STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}"
-      - "STRIPE_SUCCESS_URL=${STRIPE_SUCCESS_URL}"
+      - "MAIL_FROM=${MAIL_FROM:-${EMAIL_USERNAME}}"
+      - "CONTACT_EMAIL=${CONTACT_EMAIL:-${ADMIN_EMAIL}}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/artwork/year/0"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     depends_on:
       postgres:
         condition: service_healthy
       garage:
         condition: service_healthy
 
-  frontend:
+  caddy:
     build:
       context: ./frontend
-      dockerfile: Dockerfile.dev
-    ports:
-      - "5173:5173"
+    restart: unless-stopped
     environment:
-      - VITE_API_URL=${VITE_API_URL}
+      - "DOMAIN=${DOMAIN:?}"
+      - "GARAGE_BUCKET=${GARAGE_BUCKET:-artwork}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
 
 volumes:
   pgdata:
   garage_meta:
   garage_data:
+  caddy_data:
+  caddy_config:

@@ -34,6 +34,9 @@ public class SecurityConfig {
   @Value("${ADMIN_PASSWORD}")
   private String adminPassword;
 
+  @Value("${app.url}")
+  private String appUrl;
+
   @Bean
   public PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder();
@@ -80,8 +83,7 @@ public class SecurityConfig {
   @Bean
   public CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration config = new CorsConfiguration();
-    config.setAllowedOrigins(
-        List.of("https://www.valdivia.co", "http://art.dominickcs.com:5173", "http://localhost:5173"));
+    config.setAllowedOrigins(List.of(appUrl));
     config.setAllowedMethods(List.of("GET", "PATCH", "POST", "PUT", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(List.of("*"));
     config.setAllowCredentials(true);

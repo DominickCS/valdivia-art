@@ -3,10 +3,12 @@ package com.valdivia.art.service;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import com.valdivia.art.config.AppUrls;
 import com.valdivia.art.dto.request.ContactRequest;
 import com.valdivia.art.entity.Artwork;
 import com.valdivia.art.entity.Order;
@@ -20,6 +22,13 @@ import lombok.RequiredArgsConstructor;
 public class EmailService {
 
   private final JavaMailSender mailSender;
+  private final AppUrls appUrls;
+
+  @Value("${app.mail.from}")
+  private String mailFrom;
+
+  @Value("${app.mail.contact-to}")
+  private String contactTo;
 
   // ── Helpers
   // ───────────────────────────────────────────────────────────────────
@@ -58,7 +67,7 @@ public class EmailService {
               </table>
             </td>
           </tr>
-          """.formatted(a.getImageURL(), a.getTitle(), a.getTitle()));
+          """.formatted(appUrls.absolute(a.getImageURL()), a.getTitle(), a.getTitle()));
     }
     return sb.toString();
   }
@@ -71,7 +80,7 @@ public class EmailService {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-      helper.setFrom("mail@dominickcs.com");
+      helper.setFrom(mailFrom);
       helper.setTo(mailRecipient);
       helper.setSubject("Welcome to Valdivia Art!");
       helper.setText(buildWelcomeEmailHtml(fullName), true);
@@ -192,7 +201,7 @@ public class EmailService {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-      helper.setFrom("mail@dominickcs.com");
+      helper.setFrom(mailFrom);
       helper.setTo(mailRecipient);
       helper.setSubject("Order Confirmed – " + artworkSubjectLabel(order));
       helper.setText(buildOrderEmailHtml(order), true);
@@ -348,8 +357,8 @@ public class EmailService {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-      helper.setFrom("inquiries@valdivia.co");
-      helper.setTo("contact@valdivia.co");
+      helper.setFrom(mailFrom);
+      helper.setTo(contactTo);
       helper.setReplyTo(request.email());
       helper.setSubject("New message: " + request.subject());
       helper.setText(buildContactEmailHtml(request), true);
@@ -461,7 +470,7 @@ public class EmailService {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-      helper.setFrom("mail@dominickcs.com");
+      helper.setFrom(mailFrom);
       helper.setTo(order.getUser().getEmail());
       helper.setSubject("Your order has shipped – " + artworkSubjectLabel(order));
       helper.setText(buildShippingEmailHtml(order), true);
@@ -614,7 +623,7 @@ public class EmailService {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-      helper.setFrom("mail@dominickcs.com");
+      helper.setFrom(mailFrom);
       helper.setTo(mailRecipient);
       helper.setSubject("Reset your password – Valdivia Art");
       helper.setText(buildPasswordResetEmailHtml(fullName, resetToken), true);
@@ -626,7 +635,7 @@ public class EmailService {
   }
 
   private String buildPasswordResetEmailHtml(String fullName, String resetToken) {
-    String resetUrl = "http://art.dominickcs.com/reset-password?token=" + resetToken;
+    String resetUrl = appUrls.baseUrl() + "/reset-password?token=" + resetToken;
 
     return """
         <!DOCTYPE html>

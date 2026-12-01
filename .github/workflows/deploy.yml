@@ -1,0 +1,114 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: art
+          POSTGRES_USER: art
+          POSTGRES_PASSWORD: art
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U art -d art"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Test backend
+        working-directory: backend
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_DB: art
+          POSTGRES_USER: art
+          POSTGRES_PASSWORD: art
+          GARAGE_ENDPOINT: http://localhost:3900
+          GARAGE_ACCESS_KEY: test
+          GARAGE_SECRET_KEY: test
+          STRIPE_API_KEY: sk_test_dummy
+          STRIPE_WEBHOOK_SECRET: whsec_dummy
+          JWT_SECRET: ci-only-secret-that-is-at-least-256-bits-long-0123456789
+          EXPIRATION_MS: 86400000
+          ADMIN_EMAIL: admin@example.com
+          ADMIN_PASSWORD: admin
+          EMAIL_USERNAME: mail@example.com
+          EMAIL_PASSWORD: unused
+        run: ./mvnw -B test
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    env:
+      DOMAIN: ${{ vars.DOMAIN }}
+      GARAGE_RPC_SECRET: ${{ secrets.GARAGE_RPC_SECRET }}
+      GARAGE_ACCESS_KEY: ${{ secrets.GARAGE_ACCESS_KEY }}
+      GARAGE_SECRET_KEY: ${{ secrets.GARAGE_SECRET_KEY }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      EXPIRATION_MS: ${{ secrets.EXPIRATION_MS }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required config
+        run: |
+          missing=0
+          for v in DOMAIN GARAGE_RPC_SECRET GARAGE_ACCESS_KEY GARAGE_SECRET_KEY POSTGRES_DB POSTGRES_USER \
+                   POSTGRES_PASSWORD STRIPE_API_KEY STRIPE_WEBHOOK_SECRET JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD \
+                   EMAIL_USERNAME EMAIL_PASSWORD; do
+            [[ -n "${!v}" ]] || { echo "::error::$v is not set"; missing=1; }
+          done
+          exit $missing
+
+      - name: Start storage
+        run: |
+          docker compose up -d --wait postgres garage
+          ./backend/initGarage.sh
+
+      - name: Build and roll out
+        run: docker compose up -d --build --wait --remove-orphans
+
+      - name: Smoke test
+        run: |
+          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "https://$DOMAIN/"
+          curl -fsS --retry 5 --retry-delay 6 --retry-all-errors -o /dev/null "https://$DOMAIN/api/artwork/year/0"
+
+      - name: Prune old images
+        if: always()
+        run: docker image prune -f

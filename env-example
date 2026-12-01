@@ -1,18 +1,32 @@
-GARAGE_ENDPOINT=http://localhost:3900
-GARAGE_REGION=garage
-GARAGE_BUCKET=
-GARAGE_PUBLIC_URL=
+# The public hostname. Changing it is the whole migration: DNS A record -> this host, then redeploy.
+# Use DOMAIN=localhost for a local full-stack run (Caddy serves it with a self-signed cert).
+DOMAIN=localhost
+
 POSTGRES_DB=
-POSTGRES_PASSWORD=
 POSTGRES_USER=
+POSTGRES_PASSWORD=
+
+# openssl rand -hex 32
+GARAGE_RPC_SECRET=
+# Generated once, then imported by backend/initGarage.sh:
+#   GARAGE_ACCESS_KEY=GK$(openssl rand -hex 12)
+#   GARAGE_SECRET_KEY=$(openssl rand -hex 32)
+GARAGE_ACCESS_KEY=
+GARAGE_SECRET_KEY=
+
+# 256-bit minimum
+JWT_SECRET=
+EXPIRATION_MS=86400000
+
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
-JWT_SECRET= // 256 BIT SECRET MINIMUM
-EXPIRATION_MS=86400000 // 24 HOURS
+
 EMAIL_USERNAME=
 EMAIL_PASSWORD=
-STRIPE_API_KEY= // SWITCH THIS VAR TO PROD STRIPE API KEY IN PRODUCTION
-STRIPE_WEBHOOK_SECRET=
-GARAGE_SECRET_KEY=
-GARAGE_ACCESS_KEY=
+# Optional; default to EMAIL_USERNAME and ADMIN_EMAIL. Gmail SMTP only sends as MAIL_FROM if it's a verified alias.
+MAIL_FROM=
+CONTACT_EMAIL=
 
+# Use the live key in production
+STRIPE_API_KEY=
+STRIPE_WEBHOOK_SECRET=
