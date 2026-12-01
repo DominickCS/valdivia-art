@@ -1,6 +1,6 @@
-# The public hostname. Changing it is the whole migration: DNS A record -> this host, then redeploy.
+# Apex hostname; www.$DOMAIN redirects to it. Both need DNS records pointing at this host.
 # Use DOMAIN=localhost for a local full-stack run (Caddy serves it with a self-signed cert).
-DOMAIN=localhost
+DOMAIN=valdivia.co
 
 POSTGRES_DB=
 POSTGRES_USER=
@@ -18,15 +18,15 @@ GARAGE_SECRET_KEY=
 JWT_SECRET=
 EXPIRATION_MS=86400000
 
-ADMIN_EMAIL=
+ADMIN_EMAIL=admin@valdivia.co
 ADMIN_PASSWORD=
 
 EMAIL_USERNAME=
 EMAIL_PASSWORD=
-# Optional; default to EMAIL_USERNAME and ADMIN_EMAIL. Gmail SMTP only sends as MAIL_FROM if it's a verified alias.
-MAIL_FROM=
-CONTACT_EMAIL=
+# Gmail SMTP only sends as MAIL_FROM if it is EMAIL_USERNAME or a verified send-as alias of it.
+MAIL_FROM=contact@valdivia.co
+CONTACT_EMAIL=contact@valdivia.co
 
-# Use the live key in production
+# Live key (sk_live_...) and the signing secret of the https://$DOMAIN/api/webhook endpoint
 STRIPE_API_KEY=
 STRIPE_WEBHOOK_SECRET=
