@@ -1,18 +1,32 @@
-GARAGE_ENDPOINT=http://localhost:3900
-GARAGE_REGION=garage
-GARAGE_BUCKET=
-GARAGE_PUBLIC_URL=
+# Apex hostname; www.$DOMAIN redirects to it. Both need DNS records pointing at this host.
+# Use DOMAIN=localhost for a local full-stack run (Caddy serves it with a self-signed cert).
+DOMAIN=valdivia.co
+
 POSTGRES_DB=
-POSTGRES_PASSWORD=
 POSTGRES_USER=
-ADMIN_EMAIL=
+POSTGRES_PASSWORD=
+
+# openssl rand -hex 32
+GARAGE_RPC_SECRET=
+# Generated once, then imported by backend/initGarage.sh:
+#   GARAGE_ACCESS_KEY=GK$(openssl rand -hex 12)
+#   GARAGE_SECRET_KEY=$(openssl rand -hex 32)
+GARAGE_ACCESS_KEY=
+GARAGE_SECRET_KEY=
+
+# 256-bit minimum
+JWT_SECRET=
+EXPIRATION_MS=86400000
+
+ADMIN_EMAIL=admin@valdivia.co
 ADMIN_PASSWORD=
-JWT_SECRET= // 256 BIT SECRET MINIMUM
-EXPIRATION_MS=86400000 // 24 HOURS
+
 EMAIL_USERNAME=
 EMAIL_PASSWORD=
-STRIPE_API_KEY= // SWITCH THIS VAR TO PROD STRIPE API KEY IN PRODUCTION
-STRIPE_WEBHOOK_SECRET=
-GARAGE_SECRET_KEY=
-GARAGE_ACCESS_KEY=
+# Gmail SMTP only sends as MAIL_FROM if it is EMAIL_USERNAME or a verified send-as alias of it.
+MAIL_FROM=contact@valdivia.co
+CONTACT_EMAIL=contact@valdivia.co
 
+# Live key (sk_live_...) and the signing secret of the https://$DOMAIN/api/webhook endpoint
+STRIPE_API_KEY=
+STRIPE_WEBHOOK_SECRET=

@@ -1,0 +1,24 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Garage's web endpoint picks the bucket from the Host header, so the public domain never reaches garage.toml.
+	handle_path /media/* {
+		reverse_proxy garage:3902 {
+			header_up Host {$GARAGE_BUCKET}.web.garage
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

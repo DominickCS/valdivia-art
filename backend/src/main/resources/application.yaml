@@ -1,3 +1,9 @@
+app:
+  url: ${APP_URL:http://localhost:5173}
+  mail:
+    from: ${MAIL_FROM:${EMAIL_USERNAME}}
+    contact-to: ${CONTACT_EMAIL:${ADMIN_EMAIL}}
+
 spring:
   application:
     name: art-backend
@@ -9,8 +15,7 @@ spring:
       max-file-size: 200MB
       max-request-size: 200MB
   datasource:
-    url: jdbc:postgresql://postgres:5432/${POSTGRES_DB} # PROD
-    # url: jdbc:postgresql://localhost:5432/${POSTGRES_DB} # LOCAL DEV
+    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:5432/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -27,12 +32,13 @@ spring:
             enable: true
 
 garage:
-  endpoint: ${GARAGE_ENDPOINT}
+  endpoint: ${GARAGE_ENDPOINT:http://garage:3900}
   access-key: ${GARAGE_ACCESS_KEY}
   secret-key: ${GARAGE_SECRET_KEY}
-  region: ${GARAGE_REGION}
-  bucket: ${GARAGE_BUCKET}
-  public-url: ${GARAGE_PUBLIC_URL}
+  region: ${GARAGE_REGION:garage}
+  bucket: ${GARAGE_BUCKET:artwork}
+  # Relative so stored image URLs survive a domain change; Caddy serves /media/ from the bucket.
+  public-url: ${GARAGE_PUBLIC_URL:/media/}
 
 admin:
   email: ${ADMIN_EMAIL}
@@ -44,4 +50,4 @@ jwt:
 
 stripe:
   webhook-secret: ${STRIPE_WEBHOOK_SECRET}
-  success-url: ${STRIPE_SUCCESS_URL}
+  success-url: ${STRIPE_SUCCESS_URL:${app.url}/success}

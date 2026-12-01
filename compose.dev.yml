@@ -1,0 +1,12 @@
+# Local dev: run the backend from your IDE and the frontend with `npm run dev`.
+#   docker compose -f compose.yml -f compose.dev.yml up -d postgres garage
+#   ./backend/initGarage.sh
+# Then start the backend with POSTGRES_HOST=localhost and GARAGE_ENDPOINT=http://localhost:3900.
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+  garage:
+    ports:
+      - "3900:3900"
+      - "3902:3902"

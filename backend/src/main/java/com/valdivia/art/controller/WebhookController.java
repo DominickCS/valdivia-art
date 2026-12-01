@@ -43,7 +43,7 @@ public class WebhookController {
   private final EmailService emailService;
   private final CartService cartService;
 
-  @Value("${stripe.webhook.secret}")
+  @Value("${stripe.webhook-secret}")
   private String webhookSecret;
 
   @PostMapping
