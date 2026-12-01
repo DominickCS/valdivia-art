@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: art
+          POSTGRES_USER: art
+          POSTGRES_PASSWORD: art
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U art -d art"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Test backend
+        working-directory: backend
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_DB: art
+          POSTGRES_USER: art
+          POSTGRES_PASSWORD: art
+          GARAGE_ENDPOINT: http://localhost:3900
+          GARAGE_ACCESS_KEY: test
+          GARAGE_SECRET_KEY: test
+          STRIPE_API_KEY: sk_test_dummy
+          STRIPE_WEBHOOK_SECRET: whsec_dummy
+          JWT_SECRET: ci-only-secret-that-is-at-least-256-bits-long-0123456789
+          EXPIRATION_MS: 86400000
+          ADMIN_EMAIL: admin@example.com
+          ADMIN_PASSWORD: admin
+          EMAIL_USERNAME: mail@example.com
+          EMAIL_PASSWORD: unused
+        run: ./mvnw -B test
+
